@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="可直接编辑、折叠和拖拽的思维导图与大纲工具。">
+  <meta name="theme-color" content="#f6f5ee">
+  <title>枝序 · 思维大纲</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="tree.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳至工作区</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="工作区导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>枝序</span>
+      </div>
+      <div class="sidebar-section">
+        <h2 class="sidebar-label">工作区</h2>
+        <button id="sidebar-doc" type="button" class="document-link" aria-current="page">
+          <span class="document-icon" aria-hidden="true"></span>
+          <span id="sidebar-doc-label">一个想法的生长</span>
+        </button>
+        <button id="new-outline" type="button" class="sidebar-action"><span aria-hidden="true">＋</span>新建大纲</button>
+      </div>
+      <div class="sidebar-section sidebar-files" aria-label="备份">
+        <button id="import-outline" type="button" class="sidebar-action"><span aria-hidden="true">↥</span>导入备份</button>
+        <button id="export-outline" type="button" class="sidebar-action"><span aria-hidden="true">↧</span>导出备份</button>
+      </div>
+    </aside>
+
+    <div class="workspace-shell">
+      <header class="topbar">
+        <div class="topbar-location"><span class="topbar-dot" aria-hidden="true"></span><span>思维工作台</span></div>
+        <div class="topbar-actions">
+          <div class="history-actions" aria-label="编辑历史">
+            <button id="undo" type="button" class="icon-button" title="撤销" aria-label="撤销" disabled>↶</button>
+            <button id="redo" type="button" class="icon-button" title="重做" aria-label="重做" disabled>↷</button>
+            <button id="history" type="button" class="icon-button" title="版本历史" aria-label="版本历史"><span class="history-icon" aria-hidden="true"></span></button>
+          </div>
+          <button id="help" type="button" class="utility-button"><span class="help-icon" aria-hidden="true">?</span><span>快捷键</span></button>
+        </div>
+      </header>
+
+      <main id="workspace" class="workspace" tabindex="-1">
+        <section class="document-header" aria-label="文档">
+          <div class="document-heading">
+            <nav id="breadcrumb" class="breadcrumb" aria-label="节点路径" hidden></nav>
+            <h1 id="doc-title" contenteditable="true" spellcheck="false" aria-label="文档标题" data-placeholder="未命名大纲">一个想法的生长</h1>
+          </div>
+          <div class="outline-art" aria-hidden="true">
+            <i class="art-grid"></i><i class="art-stem"></i><i class="art-fork"></i><i class="art-twig-one"></i><i class="art-twig-two"></i><i class="art-twig-three"></i>
+            <i class="art-root"></i><i class="art-node-one"></i><i class="art-node-two"></i><i class="art-node-three"></i><i class="art-leaf-one"></i><i class="art-leaf-two"></i>
+          </div>
+        </section>
+
+        <div class="workbar">
+          <div class="view-tabs" role="tablist" aria-label="文档视图">
+            <button id="outline-tab" type="button" class="view-tab" role="tab" aria-controls="outline" aria-selected="true"><span class="outline-icon" aria-hidden="true"></span>大纲</button>
+            <button id="map-tab" type="button" class="view-tab" role="tab" aria-controls="map" aria-selected="false"><span class="map-icon" aria-hidden="true"></span>导图</button>
+          </div>
+          <div class="edit-actions" aria-label="节点操作">
+            <button id="outdent" type="button" class="tool-button" title="减少缩进 · Shift + Tab" aria-label="减少缩进"><span aria-hidden="true">⇤</span><span>减少缩进</span></button>
+            <button id="indent" type="button" class="tool-button" title="增加缩进 · Tab" aria-label="增加缩进"><span aria-hidden="true">⇥</span><span>增加缩进</span></button>
+            <button id="collapse-all" type="button" class="tool-button" title="折叠全部" aria-label="折叠全部"><span aria-hidden="true">−</span><span>折叠</span></button>
+            <button id="expand-all" type="button" class="tool-button" title="展开全部" aria-label="展开全部"><span aria-hidden="true">+</span><span>展开</span></button>
+            <button id="delete-selection" type="button" class="tool-button danger-button" title="删除所选" aria-label="删除所选" disabled><span aria-hidden="true">×</span><span>删除</span></button>
+          </div>
+        </div>
+
+        <section id="outline" class="panel outline-panel" role="tabpanel" aria-labelledby="outline-tab">
+          <div id="outline-list" class="outline-list" contenteditable="true" spellcheck="false" role="tree" aria-label="可编辑思维大纲"></div>
+          <button id="add-node" type="button" class="add-node"><span aria-hidden="true">＋</span>添加节点</button>
+        </section>
+        <section id="map" class="panel map-panel" role="tabpanel" aria-labelledby="map-tab" hidden></section>
+        <noscript><p class="noscript">请在浏览器中开启 JavaScript 以编辑大纲。</p></noscript>
+      </main>
+
+      <footer class="statusbar">
+        <div class="status-message"><span class="save-dot" aria-hidden="true"></span><span id="status" role="status">自动保存到此浏览器</span></div>
+        <span id="selection-count" class="selection-count" aria-live="polite"></span>
+      </footer>
+    </div>
+  </div>
+
+  <div id="node-menu" class="node-menu" aria-label="节点操作" hidden></div>
+  <input id="image-input" type="file" accept="image/*" hidden>
+
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <div class="dialog-header"><h2 id="shortcuts-title">快捷键</h2><button id="close-shortcuts" class="icon-button close-button" type="button" aria-label="关闭">×</button></div>
+    <dl class="shortcut-list">
+      <div><dt>新建同级节点</dt><dd><kbd>Enter</kbd><span>或</span><kbd>Shift</kbd><span>+</span><kbd>Enter</kbd></dd></div>
+      <div><dt>在正文中换行</dt><dd><kbd>Alt</kbd><span>+</span><kbd>Enter</kbd></dd></div>
+      <div><dt>增加缩进</dt><dd><kbd>Tab</kbd></dd></div>
+      <div><dt>减少缩进</dt><dd><kbd>Shift</kbd><span>+</span><kbd>Tab</kbd></dd></div>
+      <div><dt>选中连续节点</dt><dd><kbd>Shift</kbd><span>+</span>点击节点手柄</dd></div>
+      <div><dt>逐个选择节点</dt><dd><kbd>Ctrl / ⌘</kbd><span>+</span>点击节点手柄</dd></div>
+      <div><dt>删除所选节点或文字</dt><dd><kbd>Delete</kbd></dd></div>
+      <div><dt>撤销</dt><dd><kbd>Ctrl / ⌘</kbd><span>+</span><kbd>Z</kbd></dd></div>
+    </dl>
+  </dialog>
+
+  <dialog id="history-dialog" aria-labelledby="history-dialog-title">
+    <div class="dialog-header"><h2 id="history-dialog-title">版本历史</h2><button id="close-history" class="icon-button close-button" type="button" aria-label="关闭">×</button></div>
+    <div id="history-list" class="history-list"></div>
+  </dialog>
+</body>
+</html>

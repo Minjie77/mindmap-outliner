@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="可直接编辑、折叠和拖拽的思维导图与大纲工具。">
+  <meta name="theme-color" content="#f6f5ee">
+  <title>枝序 · 思维大纲</title>
+  <style>
+:root {
+  color-scheme: light;
+  --canvas: #f6f5ee;
+  --sidebar: #eeefe5;
+  --paper: #fffef8;
+  --ink: #202e24;
+  --muted: #546358;
+  --quiet: #68756b;
+  --line: #dbdfd2;
+  --green: #285440;
+  --green-wash: #e5eddf;
+  --orange: #a04b22;
+  --orange-wash: #f3e5d6;
+  --sans: "Instrument Sans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --serif: "Instrument Serif", "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+button, [contenteditable] { -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+::selection { color: #20362a; background: #d7e6cb; }
+
+.skip-link {
+  position: fixed;
+  z-index: 5;
+  top: 10px;
+  left: 10px;
+  padding: 8px 12px;
+  transform: translateY(-150%);
+  color: var(--paper);
+  background: var(--green);
+  border-radius: 6px;
+}
+.skip-link:focus { transform: none; }
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 231px minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 17px 16px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: fit-content;
+  padding: 0 9px;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .09em;
+}
+.brand-mark {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #294d3e;
+}
+.brand-mark::before,
+.brand-mark::after {
+  position: absolute;
+  top: 9px;
+  left: 16px;
+  width: 1px;
+  height: 17px;
+  background: #d0ddc8;
+  content: "";
+}
+.brand-mark::after { top: 14px; left: 13px; height: 10px; transform: rotate(-45deg); }
+.brand-mark i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #d0ddc8; }
+.brand-mark i:nth-child(1) { top: 7px; left: 14px; }
+.brand-mark i:nth-child(2) { top: 14px; left: 8px; }
+.brand-mark i:nth-child(3) { top: 23px; left: 14px; background: #ebb185; }
+
+.sidebar-section { margin-top: 56px; }
+.sidebar-label { margin: 0 0 10px 11px; color: var(--quiet); font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.sidebar-files { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--line); }
+.document-link,
+.sidebar-action {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 39px;
+  padding: 7px 10px;
+  text-align: left;
+  white-space: nowrap;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.document-link {
+  margin-bottom: 5px;
+  color: #244333;
+  font-weight: 700;
+  background: #e1e8da;
+  border-color: #d5e0d0;
+}
+.document-link:hover { background: #dbe6d4; }
+#sidebar-doc-label { overflow: hidden; text-overflow: ellipsis; }
+.sidebar-action { font-size: 13px; color: var(--muted); }
+.sidebar-action:hover { color: var(--ink); background: #e5e9dd; }
+.sidebar-action > span { width: 17px; flex: 0 0 17px; font-size: 17px; line-height: 1; text-align: center; }
+.document-icon {
+  position: relative;
+  flex: 0 0 13px;
+  height: 16px;
+  margin: 0 2px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+.document-icon::after {
+  position: absolute;
+  top: 5px;
+  left: 3px;
+  width: 5px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 3px 0 currentColor;
+  content: "";
+}
+
+.workspace-shell { display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 66px;
+  padding: 9px clamp(20px, 3.3vw, 51px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-location, .topbar-actions, .history-actions { display: flex; align-items: center; }
+.topbar-location { gap: 9px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.topbar-dot { width: 7px; height: 7px; border: 1px solid #577762; border-radius: 50%; }
+.topbar-actions { gap: 12px; }
+.history-actions { gap: 1px; padding-right: 11px; border-right: 1px solid var(--line); }
+.icon-button,
+.utility-button,
+.tool-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.icon-button { width: 34px; padding: 0; font-size: 20px; font-weight: 500; }
+.utility-button { font-size: 13px; }
+.icon-button:not(:disabled):hover,
+.utility-button:not(:disabled):hover,
+.tool-button:not(:disabled):hover { color: var(--ink); background: #e9ece0; }
+.icon-button:disabled, .tool-button:disabled { opacity: .4; }
+.help-icon {
+  display: inline-grid;
+  align-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+}
+.history-icon {
+  position: relative;
+  display: block;
+  width: 15px;
+  height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.history-icon::before {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 4px;
+  height: 5px;
+  border-bottom: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+  content: "";
+}
+
+.workspace {
+  flex: 1 0 auto;
+  width: min(100%, 988px);
+  margin-inline: auto;
+  padding: 32px clamp(24px, 4.5vw, 70px) 45px;
+}
+.workspace:focus { outline: none; }
+.document-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 154px;
+  padding: 14px 0 28px;
+}
+.document-heading { min-width: 0; flex: 1 1 auto; }
+#doc-title {
+  max-width: 100%;
+  width: fit-content;
+  min-width: 4ch;
+  margin: 0;
+  padding: 1px 4px 3px 0;
+  border-radius: 4px;
+  font-family: var(--serif);
+  font-size: clamp(32px, 4.2vw, 52px);
+  font-weight: 700;
+  letter-spacing: -.032em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#doc-title:focus { outline: none; box-shadow: 0 1px 0 var(--green); }
+.breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; color: var(--quiet); font-size: 13px; }
+.breadcrumb a, .breadcrumb button { color: var(--green); }
+.breadcrumb button { padding: 1px 4px; border: 0; border-radius: 4px; background: transparent; }
+.breadcrumb button:hover { background: var(--green-wash); }
+
+.outline-art {
+  position: relative;
+  flex: 0 0 160px;
+  width: 160px;
+  height: 104px;
+  color: #92a88f;
+  pointer-events: none;
+}
+.outline-art i { position: absolute; display: block; }
+.art-grid {
+  inset: 0;
+  background-image: radial-gradient(circle, #bccbb6 1px, transparent 1.5px);
+  background-position: 1px 1px;
+  background-size: 12px 12px;
+  opacity: .58;
+  mask-image: radial-gradient(ellipse at center, #000 42%, transparent 76%);
+}
+.art-stem { top: 49px; left: 18px; width: 34px; height: 1px; background: currentColor; }
+.art-fork { top: 25px; left: 51px; width: 19px; height: 49px; border: 1px solid currentColor; border-right: 0; border-radius: 8px 0 0 8px; }
+.art-twig-one { top: 49px; left: 50px; width: 67px; height: 1px; background: currentColor; }
+.art-twig-two { top: 25px; left: 73px; width: 52px; height: 1px; background: currentColor; }
+.art-twig-three { top: 73px; left: 72px; width: 30px; height: 8px; border-top: 1px solid currentColor; border-right: 1px solid currentColor; border-radius: 0 8px 0 0; }
+.art-root, .art-node-one, .art-node-two, .art-node-three, .art-leaf-one, .art-leaf-two { border-radius: 50%; background: #557b60; border: 2px solid var(--canvas); box-shadow: 0 0 0 1px #6d8b70; }
+.art-root { top: 41px; left: 9px; width: 17px; height: 17px; }
+.art-node-one { top: 20px; left: 65px; width: 11px; height: 11px; }
+.art-node-two { top: 44px; left: 65px; width: 11px; height: 11px; }
+.art-node-three { top: 68px; left: 65px; width: 11px; height: 11px; }
+.art-leaf-one { top: 22px; left: 121px; width: 7px; height: 7px; }
+.art-leaf-two { top: 45px; left: 113px; width: 9px; height: 9px; background: #c08056; box-shadow: 0 0 0 1px #c08056; }
+
+.workbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--line);
+}
+.view-tabs {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid #dee2d6;
+  border-radius: 8px;
+  background: #eaece2;
+}
+.view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 31px;
+  padding: 3px 11px;
+  color: var(--muted);
+  border: 0;
+  border-radius: 5px;
+  white-space: nowrap;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+}
+.view-tab[aria-selected="true"] { color: var(--green); background: var(--paper); box-shadow: 0 1px 2px #25382a1c; }
+.view-tab[aria-selected="false"]:hover { background: #e1e7d9; }
+.outline-icon, .map-icon { position: relative; width: 13px; height: 13px; }
+.outline-icon::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 9px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 3px currentColor, 0 6px currentColor;
+  content: "";
+}
+.outline-icon::after {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 3px currentColor, 0 6px currentColor;
+  content: "";
+}
+.map-icon::before {
+  position: absolute;
+  inset: 3px 1px 3px 5px;
+  border: 1px solid currentColor;
+  border-right: 0;
+  border-radius: 3px 0 0 3px;
+  content: "";
+}
+.map-icon::after {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 10px -3px currentColor, 10px 3px currentColor;
+  content: "";
+}
+
+.edit-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.tool-button { padding-inline: 6px; font-size: 12px; }
+.tool-button span:first-child { min-width: 13px; font-size: 16px; text-align: center; line-height: 1; }
+.danger-button:not(:disabled):hover { color: var(--orange); background: var(--orange-wash); }
+
+.panel { min-width: 0; }
+.outline-list { min-height: 12px; padding: 3px 0; outline: 0; }
+.outline-list:focus { outline: 0; }
+.node-row {
+  --depth: 0;
+  --tree-step: 29px;
+  --guide-offset: 17px;
+  --node-color: var(--ink);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 62px;
+  margin: 2px 0 2px min(calc(var(--depth) * var(--tree-step)), 50%);
+  padding: 9px 9px 7px 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.node-row:hover { background: #edeedf; }
+.node-row[aria-level]:not([aria-level="1"])::before {
+  position: absolute;
+  top: 21px;
+  left: calc(var(--guide-offset) - var(--tree-step));
+  width: 8px;
+  height: 1px;
+  background: #d3dbcd;
+  content: "";
+  pointer-events: none;
+}
+.node-guides { display: contents; }
+.node-guides i {
+  position: absolute;
+  top: -4px;
+  bottom: -1px;
+  left: max(calc(var(--guide-offset) + (var(--guide) - var(--depth)) * var(--tree-step)), -100%);
+  width: 1px;
+  background: #d3dbcd;
+  pointer-events: none;
+}
+.node-row.is-selected, .node-row[aria-selected="true"] {
+  background: var(--green-wash);
+  border-color: #cad9c7;
+}
+.node-gutter, .node-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; user-select: none; }
+.node-row button { user-select: none; }
+.node-toggle, .node-handle, .node-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 25px;
+  min-height: 24px;
+  padding: 1px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 14px;
+  line-height: 1;
+}
+.node-toggle:disabled { visibility: hidden; }
+.node-leaf { color: #687f68; font-weight: 700; }
+button.node-toggle:not(:disabled):hover, .node-handle:hover, .node-action:hover { color: var(--green); background: #dfe7d9; }
+.node-handle { cursor: grab; color: var(--node-color); }
+.node-handle:active { cursor: grabbing; }
+.node-handle:empty::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent);
+  content: "";
+}
+.node-content { flex: 1 1 0; min-width: 0; }
+.node-title, .node-body, .node-notes {
+  display: block;
+  min-width: 0;
+  min-height: 1.55em;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.node-title { color: var(--node-color); font-size: 16px; font-weight: 700; }
+.node-body { color: var(--muted); font-size: 13px; }
+.node-title:hover, .node-body:hover, .node-notes:hover { cursor: text; }
+.node-notes { margin-top: 5px; padding: 4px 7px; border-left: 2px solid #a4b59b; background: #edf0e7; color: var(--muted); font-size: 13px; }
+.node-title:focus, .node-body:focus, .node-notes:focus { outline-offset: 1px; }
+.node-title[data-placeholder]:is(:empty, :has(> br:only-child))::before,
+.node-body[data-placeholder]:is(:empty, :has(> br:only-child))::before,
+.node-notes[data-placeholder]:is(:empty, :has(> br:only-child))::before,
+#doc-title[data-placeholder]:is(:empty, :has(> br:only-child))::before {
+  position: absolute;
+  color: var(--quiet);
+  font-weight: 400;
+  pointer-events: none;
+  content: attr(data-placeholder);
+}
+.is-done .node-title { color: var(--quiet); text-decoration: line-through; }
+.is-done .node-handle { color: #547451; }
+.node-image { margin: 8px 0 5px; }
+.node-image img, img.node-image { display: block; width: auto; max-width: 100%; max-height: 240px; border-radius: 7px; object-fit: contain; }
+.node-row.drop-before { box-shadow: 0 -2px 0 #ba6b3a; }
+.node-row.drop-after { box-shadow: 0 2px 0 #ba6b3a; }
+.node-row.drop-inside { background: var(--orange-wash); border-color: #ba6b3a; }
+.add-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--green);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+}
+.add-node > span { font-size: 18px; line-height: 1; }
+.add-node:hover { background: var(--green-wash); border-color: #d4e0cf; }
+
+.map-panel {
+  overflow: auto;
+  min-height: 330px;
+  padding: 37px 26px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: #fbfaf3;
+  background-image: radial-gradient(circle, #d5dccf 1px, transparent 1.3px);
+  background-position: 0 0;
+  background-size: 17px 17px;
+}
+.map-tree, .map-descendants { display: grid; gap: 13px; width: max-content; min-width: 100%; list-style: none; margin: 0; padding: 0; }
+.map-tree li, .map-card { position: relative; }
+.map-tree li { display: flex; align-items: center; gap: 22px; }
+.map-descendants { position: relative; width: auto; min-width: 0; padding-left: 15px; border-left: 1px solid #a9b9a3; }
+.map-descendants > li::before {
+  width: 15px;
+  height: 1px;
+  position: absolute;
+  left: -15px;
+  top: 50%;
+  background: #a9b9a3;
+  content: "";
+}
+.map-tree li:has(> .map-descendants) > .map-card::after,
+.map-tree li:has(> .map-descendants) > .map-node::after {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 22px;
+  height: 1px;
+  background: #a9b9a3;
+  pointer-events: none;
+  content: "";
+}
+.map-node {
+  position: relative;
+  display: block;
+  width: max-content;
+  min-width: 78px;
+  max-width: 245px;
+  min-height: 35px;
+  padding: 6px 11px;
+  border: 1px solid #c9d6c4;
+  border-left: 3px solid var(--node-color, #709371);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.map-node:hover { border-color: #91aa89; background: var(--green-wash); }
+.map-node.is-done { color: var(--quiet); text-decoration: line-through; }
+.map-node[aria-pressed="true"], .map-node.is-selected { background: var(--green-wash); }
+.map-root {
+  display: block;
+  max-width: 245px;
+  padding: 8px 12px;
+  border: 1px solid #335b45;
+  border-radius: 7px;
+  color: #f9fbf2;
+  background: #315743;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.map-body { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; white-space: pre-wrap; }
+
+.statusbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px clamp(20px, 3.3vw, 51px);
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  background: var(--canvas);
+  font-size: 12px;
+}
+.status-message { display: flex; align-items: center; gap: 8px; }
+.save-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: #648d68; }
+.selection-count { flex: none; color: var(--green); }
+
+.node-menu {
+  position: fixed;
+  z-index: 4;
+  display: grid;
+  gap: 2px;
+  min-width: 170px;
+  max-width: min(245px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 6px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid #d6decf;
+  border-radius: 9px;
+  box-shadow: 0 10px 25px #25382a21, 0 3px 7px #25382a12;
+}
+.node-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-height: 31px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+}
+.node-menu button:not(:disabled):hover { background: var(--green-wash); }
+.node-menu .menu-danger { color: var(--orange); }
+.node-menu .menu-danger:not(:disabled):hover { background: var(--orange-wash); }
+.menu-separator { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid var(--line); }
+.menu-colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; padding: 2px 4px 3px; }
+.menu-color-label { grid-column: 1 / -1; margin: 1px 3px 3px; color: var(--muted); font-size: 12px; }
+.node-menu button.menu-color {
+  position: relative;
+  justify-content: center;
+  min-height: 27px;
+  width: auto;
+  padding: 0;
+  color: var(--paper);
+  font-size: 10px;
+  isolation: isolate;
+}
+.menu-color::before {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 17px;
+  height: 17px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #6e736d45;
+  border-radius: 50%;
+  background: var(--swatch);
+  content: "";
+}
+.menu-color[aria-checked="true"]::before { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--swatch); }
+
+dialog {
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100dvh - 40px);
+  padding: 16px 19px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 18px 60px #293e3038;
+}
+dialog::backdrop { background: #273d31a3; }
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.dialog-header h2 { margin: 0; font-family: var(--serif); font-size: 24px; }
+.shortcut-list { font-size: 13px; }
+.shortcut-list > div, .history-list > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 35px; }
+.shortcut-list dd { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 4px; margin: 0; color: var(--muted); }
+kbd {
+  padding: 0 4px 1px;
+  border: 1px solid #d6dfce;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #edf1e7;
+  color: var(--ink);
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.history-list { margin-top: 9px; font-size: 13px; }
+.history-list button {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--green-wash);
+  color: var(--green);
+}
+.history-list button:hover { background: #dbe8d7; }
+
+@media (max-width: 1030px) {
+  .app-shell { grid-template-columns: 190px minmax(0, 1fr); }
+  .sidebar { padding-inline: 12px; }
+  .tool-button { padding-inline: 4px; gap: 4px; }
+}
+
+@media (max-width: 820px) {
+  .app-shell { display: flex; flex-direction: column; }
+  .workspace-shell { flex: 1 0 auto; }
+  .sidebar {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 0;
+    padding: 9px 19px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { flex: none; padding-inline: 0; font-size: 18px; gap: 7px; }
+  .sidebar-section, .sidebar-files { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; }
+  .sidebar-section:not(.sidebar-files) { flex: 0 1 auto; min-width: 0; }
+  .sidebar-files { flex: none; }
+  .sidebar-label { display: none; }
+  .document-link { min-width: 0; margin: 0; }
+  .sidebar-action { width: auto; padding-inline: 5px; }
+  .workspace { padding-top: 15px; }
+  .document-header { min-height: 128px; padding-bottom: 17px; }
+}
+
+@media (max-width: 530px) {
+  .sidebar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; padding: 8px 12px; }
+  .sidebar-section:not(.sidebar-files) { justify-content: flex-end; }
+  .sidebar-files { grid-column: 1 / -1; justify-content: flex-end; }
+  .sidebar-files .sidebar-action { min-height: 28px; }
+  .document-link { width: fit-content; }
+  .sidebar-action { gap: 3px; font-size: 12px; }
+  .topbar { min-height: 51px; padding: 4px 13px; }
+  .workspace { padding: 9px 13px 27px; }
+  .document-header { min-height: 111px; padding: 12px 0 15px; }
+  .outline-art { flex-basis: 135px; margin-left: -24px; transform: scale(.72); transform-origin: right center; }
+  .edit-actions { gap: 0; }
+  .tool-button { width: 29px; padding: 2px; }
+  .tool-button > span:last-child { display: none; }
+  .view-tab { padding-inline: 7px; gap: 4px; }
+  .node-row { --tree-step: 17px; --guide-offset: 12px; padding-right: 2px; gap: 3px; }
+  .node-row[aria-level]:not([aria-level="1"])::before {
+    width: 5px;
+  }
+  .node-title { font-size: 15px; }
+  .node-toggle, .node-handle, .node-action { min-width: 24px; }
+  .statusbar { position: static; padding-inline: 13px; }
+}
+
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳至工作区</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="工作区导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>枝序</span>
+      </div>
+      <div class="sidebar-section">
+        <h2 class="sidebar-label">工作区</h2>
+        <button id="sidebar-doc" type="button" class="document-link" aria-current="page">
+          <span class="document-icon" aria-hidden="true"></span>
+          <span id="sidebar-doc-label">一个想法的生长</span>
+        </button>
+        <button id="new-outline" type="button" class="sidebar-action"><span aria-hidden="true">＋</span>新建大纲</button>
+      </div>
+      <div class="sidebar-section sidebar-files" aria-label="备份">
+        <button id="import-outline" type="button" class="sidebar-action"><span aria-hidden="true">↥</span>导入备份</button>
+        <button id="export-outline" type="button" class="sidebar-action"><span aria-hidden="true">↧</span>导出备份</button>
+      </div>
+    </aside>
+
+    <div class="workspace-shell">
+      <header class="topbar">
+        <div class="topbar-location"><span class="topbar-dot" aria-hidden="true"></span><span>思维工作台</span></div>
+        <div class="topbar-actions">
+          <div class="history-actions" aria-label="编辑历史">
+            <button id="undo" type="button" class="icon-button" title="撤销" aria-label="撤销" disabled>↶</button>
+            <button id="redo" type="button" class="icon-button" title="重做" aria-label="重做" disabled>↷</button>
+            <button id="history" type="button" class="icon-button" title="版本历史" aria-label="版本历史"><span class="history-icon" aria-hidden="true"></span></button>
+          </div>
+          <button id="help" type="button" class="utility-button"><span class="help-icon" aria-hidden="true">?</span><span>快捷键</span></button>
+        </div>
+      </header>
+
+      <main id="workspace" class="workspace" tabindex="-1">
+        <section class="document-header" aria-label="文档">
+          <div class="document-heading">
+            <nav id="breadcrumb" class="breadcrumb" aria-label="节点路径" hidden></nav>
+            <h1 id="doc-title" contenteditable="true" spellcheck="false" aria-label="文档标题" data-placeholder="未命名大纲">一个想法的生长</h1>
+          </div>
+          <div class="outline-art" aria-hidden="true">
+            <i class="art-grid"></i><i class="art-stem"></i><i class="art-fork"></i><i class="art-twig-one"></i><i class="art-twig-two"></i><i class="art-twig-three"></i>
+            <i class="art-root"></i><i class="art-node-one"></i><i class="art-node-two"></i><i class="art-node-three"></i><i class="art-leaf-one"></i><i class="art-leaf-two"></i>
+          </div>
+        </section>
+
+        <div class="workbar">
+          <div class="view-tabs" role="tablist" aria-label="文档视图">
+            <button id="outline-tab" type="button" class="view-tab" role="tab" aria-controls="outline" aria-selected="true"><span class="outline-icon" aria-hidden="true"></span>大纲</button>
+            <button id="map-tab" type="button" class="view-tab" role="tab" aria-controls="map" aria-selected="false"><span class="map-icon" aria-hidden="true"></span>导图</button>
+          </div>
+          <div class="edit-actions" aria-label="节点操作">
+            <button id="outdent" type="button" class="tool-button" title="减少缩进 · Shift + Tab" aria-label="减少缩进"><span aria-hidden="true">⇤</span><span>减少缩进</span></button>
+            <button id="indent" type="button" class="tool-button" title="增加缩进 · Tab" aria-label="增加缩进"><span aria-hidden="true">⇥</span><span>增加缩进</span></button>
+            <button id="collapse-all" type="button" class="tool-button" title="折叠全部" aria-label="折叠全部"><span aria-hidden="true">−</span><span>折叠</span></button>
+            <button id="expand-all" type="button" class="tool-button" title="展开全部" aria-label="展开全部"><span aria-hidden="true">+</span><span>展开</span></button>
+            <button id="delete-selection" type="button" class="tool-button danger-button" title="删除所选" aria-label="删除所选" disabled><span aria-hidden="true">×</span><span>删除</span></button>
+          </div>
+        </div>
+
+        <section id="outline" class="panel outline-panel" role="tabpanel" aria-labelledby="outline-tab">
+          <div id="outline-list" class="outline-list" contenteditable="true" spellcheck="false" role="tree" aria-label="可编辑思维大纲"></div>
+          <button id="add-node" type="button" class="add-node"><span aria-hidden="true">＋</span>添加节点</button>
+        </section>
+        <section id="map" class="panel map-panel" role="tabpanel" aria-labelledby="map-tab" hidden></section>
+        <noscript><p class="noscript">请在浏览器中开启 JavaScript 以编辑大纲。</p></noscript>
+      </main>
+
+      <footer class="statusbar">
+        <div class="status-message"><span class="save-dot" aria-hidden="true"></span><span id="status" role="status">自动保存到此浏览器</span></div>
+        <span id="selection-count" class="selection-count" aria-live="polite"></span>
+      </footer>
+    </div>
+  </div>
+
+  <div id="node-menu" class="node-menu" aria-label="节点操作" hidden></div>
+  <input id="image-input" type="file" accept="image/*" hidden>
+
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <div class="dialog-header"><h2 id="shortcuts-title">快捷键</h2><button id="close-shortcuts" class="icon-button close-button" type="button" aria-label="关闭">×</button></div>
+    <dl class="shortcut-list">
+      <div><dt>新建同级节点</dt><dd><kbd>Enter</kbd><span>或</span><kbd>Shift</kbd><span>+</span><kbd>Enter</kbd></dd></div>
+      <div><dt>在正文中换行</dt><dd><kbd>Alt</kbd><span>+</span><kbd>Enter</kbd></dd></div>
+      <div><dt>增加缩进</dt><dd><kbd>Tab</kbd></dd></div>
+      <div><dt>减少缩进</dt><dd><kbd>Shift</kbd><span>+</span><kbd>Tab</kbd></dd></div>
+      <div><dt>选中连续节点</dt><dd><kbd>Shift</kbd><span>+</span>点击节点手柄</dd></div>
+      <div><dt>逐个选择节点</dt><dd><kbd>Ctrl / ⌘</kbd><span>+</span>点击节点手柄</dd></div>
+      <div><dt>删除所选节点或文字</dt><dd><kbd>Delete</kbd></dd></div>
+      <div><dt>撤销</dt><dd><kbd>Ctrl / ⌘</kbd><span>+</span><kbd>Z</kbd></dd></div>
+    </dl>
+  </dialog>
+
+  <dialog id="history-dialog" aria-labelledby="history-dialog-title">
+    <div class="dialog-header"><h2 id="history-dialog-title">版本历史</h2><button id="close-history" class="icon-button close-button" type="button" aria-label="关闭">×</button></div>
+    <div id="history-list" class="history-list"></div>
+  </dialog>
+  <script>
+(function () {
+  'use strict';
+
+  function indexTree(rows) {
+    const byId = new Map();
+    const children = new Map([[null, []]]);
+    const depths = new Map();
+
+    for (const row of rows) {
+      byId.set(row.id, row);
+      depths.set(row.id, (depths.get(row.parentId) ?? -1) + 1);
+      if (!children.has(row.parentId)) children.set(row.parentId, []);
+      children.get(row.parentId).push(row);
+    }
+
+    return { byId, children, depths };
+  }
+
+  function* walk(children, roots, collapsed = new Set()) {
+    const pending = [];
+    for (let index = roots.length - 1; index >= 0; index -= 1) {
+      pending.push({ row: roots[index], depth: 0 });
+    }
+
+    while (pending.length) {
+      const { row, depth } = pending.pop();
+      const childRows = children.get(row.id) ?? [];
+      yield { row, depth, hasChildren: childRows.length > 0 };
+
+      if (collapsed.has(row.id)) continue;
+      for (let index = childRows.length - 1; index >= 0; index -= 1) {
+        pending.push({ row: childRows[index], depth: depth + 1 });
+      }
+    }
+  }
+
+  function flatten(children) {
+    return Array.from(walk(children, children.get(null)), ({ row }) => row);
+  }
+
+  function visibleRows(rows, collapsed = new Set(), focusId = null) {
+    const { byId, children } = indexTree(rows);
+    const rootId = byId.has(focusId) ? focusId : null;
+    return Array.from(walk(children, children.get(rootId) ?? [], collapsed));
+  }
+
+  function subtreeRows(rows, rootId) {
+    const { byId, children } = indexTree(rows);
+    const root = byId.get(rootId);
+    if (!root) return [];
+    return Array.from(walk(children, [root]), ({ row }) => row);
+  }
+
+  function selectionScope(rows, selectedIds) {
+    const selected = new Set(selectedIds);
+    const roots = [];
+    const subtreeIds = new Set();
+
+    for (const row of rows) {
+      if (subtreeIds.has(row.parentId)) {
+        subtreeIds.add(row.id);
+      } else if (selected.has(row.id)) {
+        subtreeIds.add(row.id);
+        roots.push(row.id);
+      }
+    }
+
+    return { roots, subtreeIds };
+  }
+
+  function rootSelection(rows, selectedIds) {
+    return selectionScope(rows, selectedIds).roots;
+  }
+
+  function insertRow(rows, row, afterId = null) {
+    const { byId, children } = indexTree(rows);
+    const { id, parentId } = row;
+    if (byId.has(id) || (parentId !== null && !byId.has(parentId))) return rows;
+
+    const siblings = children.get(parentId) ?? [];
+    const afterIndex = siblings.findIndex((sibling) => sibling.id === afterId);
+    const insertIndex = afterIndex === -1 ? siblings.length : afterIndex + 1;
+    siblings.splice(insertIndex, 0, row);
+    children.set(parentId, siblings);
+    return flatten(children);
+  }
+
+  function detachRows(children, movingRows) {
+    const ids = new Set(movingRows.map((row) => row.id));
+    const parentIds = new Set(movingRows.map((row) => row.parentId));
+    for (const parentId of parentIds) {
+      children.set(parentId, children.get(parentId).filter((row) => !ids.has(row.id)));
+    }
+  }
+
+  function withParent(row, parentId) {
+    return row.parentId === parentId ? row : { ...row, parentId };
+  }
+
+  function indentRows(rows, selectedIds) {
+    const { byId, children } = indexTree(rows);
+    const selected = new Set(rootSelection(rows, selectedIds));
+    const affectedParents = new Set(Array.from(selected, (id) => byId.get(id).parentId));
+    const moves = [];
+
+    for (const parentId of affectedParents) {
+      let previousSibling = null;
+      for (const row of children.get(parentId)) {
+        if (!selected.has(row.id)) {
+          previousSibling = row;
+        } else if (previousSibling) {
+          moves.push({ row, parentId: previousSibling.id });
+        }
+      }
+    }
+
+    if (!moves.length) return rows;
+    detachRows(children, moves.map(({ row }) => row));
+    for (const { row, parentId } of moves) {
+      if (!children.has(parentId)) children.set(parentId, []);
+      children.get(parentId).push(withParent(row, parentId));
+    }
+    return flatten(children);
+  }
+
+  function outdentRows(rows, selectedIds, focusId = null) {
+    const { byId, children } = indexTree(rows);
+    const selected = rootSelection(rows, selectedIds).map((id) => byId.get(id));
+    const movingRows = selected.filter((row) => row.parentId !== null && row.parentId !== focusId);
+    if (!movingRows.length) return rows;
+
+    const rowsByParent = new Map();
+    const affectedGrandparents = new Set();
+    for (const row of movingRows) {
+      const parent = byId.get(row.parentId);
+      if (!rowsByParent.has(parent.id)) rowsByParent.set(parent.id, []);
+      rowsByParent.get(parent.id).push(withParent(row, parent.parentId));
+      affectedGrandparents.add(parent.parentId);
+    }
+
+    detachRows(children, movingRows);
+    for (const grandparentId of affectedGrandparents) {
+      const siblings = children.get(grandparentId);
+      const promotedSiblings = siblings.flatMap((row) => [row, ...(rowsByParent.get(row.id) ?? [])]);
+      children.set(grandparentId, promotedSiblings);
+    }
+    return flatten(children);
+  }
+
+  function moveRows(rows, selectedIds, targetId, position) {
+    const { roots, subtreeIds } = selectionScope(rows, selectedIds);
+    if (!roots.length || subtreeIds.has(targetId)) return rows;
+    if (!['before', 'after', 'inside'].includes(position)) return rows;
+
+    const { byId, children } = indexTree(rows);
+    const target = byId.get(targetId);
+    if (!target) return rows;
+
+    const movingRows = roots.map((id) => byId.get(id));
+    detachRows(children, movingRows);
+    const parentId = position === 'inside' ? target.id : target.parentId;
+    const siblings = children.get(parentId) ?? [];
+    let insertIndex = siblings.length;
+    if (position !== 'inside') {
+      const targetIndex = siblings.findIndex((row) => row.id === target.id);
+      insertIndex = position === 'after' ? targetIndex + 1 : targetIndex;
+    }
+
+    const moved = movingRows.map((row) => withParent(row, parentId));
+    children.set(parentId, siblings.slice(0, insertIndex).concat(moved, siblings.slice(insertIndex)));
+    const result = flatten(children);
+    return result.every((row, index) => row === rows[index]) ? rows : result;
+  }
+
+  function removeRows(rows, selectedIds) {
+    const { subtreeIds } = selectionScope(rows, selectedIds);
+    return subtreeIds.size ? rows.filter((row) => !subtreeIds.has(row.id)) : rows;
+  }
+
+  globalThis.OutlineTree = {
+    indexTree,
+    visibleRows,
+    subtreeRows,
+    rootSelection,
+    insertRow,
+    indentRows,
+    outdentRows,
+    moveRows,
+    removeRows,
+  };
+})();
+
+  </script>
+  <script>
+(() => {
+  'use strict';
+
+  const tree = globalThis.OutlineTree;
+  const $ = (id) => document.getElementById(id);
+  const editor = $('outline-list');
+  const menu = $('node-menu');
+  const storageKey = 'zhixu-outline-v1';
+  const colors = {
+    green: ['松绿', '#356950'], orange: ['陶橙', '#a24c2e'],
+    blue: ['雾蓝', '#3f6387'], purple: ['暮紫', '#765486'],
+  };
+  const fields = ['title', 'body', 'notes'];
+  const makeId = () => globalThis.crypto?.randomUUID?.() || `node-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const node = (values = {}) => ({
+    id: makeId(), parentId: null, title: '', body: '', notes: '',
+    color: '', done: false, image: '', showNotes: false, ...values,
+  });
+  const sample = () => ({
+    title: '一个想法的生长', collapsed: [],
+    rows: [
+      node({ id: 'start', title: '梳理核心想法', body: '先确定一个值得深入的问题，再把零散的想法归拢起来。' }),
+      node({ id: 'collect', title: '收集线索', body: '把灵感、观察和资料记下来。' }),
+      node({ id: 'examples', parentId: 'collect', title: '记录具体案例', body: '保留能帮助回忆的细节。' }),
+      node({ id: 'sources', parentId: 'examples', title: '标注来源' }),
+      node({ id: 'connect', title: '建立联系', body: '找出想法之间的共同点。' }),
+      node({ id: 'action', title: '列出下一步', body: '从今天能完成的一件事开始。' }),
+      node({ id: 'review', title: '回顾并调整', body: '删掉重复的内容，补上遗漏的问题。' }),
+    ],
+  });
+
+  function readDocument(data) {
+    if (typeof data?.title !== 'string' || !Array.isArray(data.rows)) throw new Error('Invalid outline');
+    const ancestors = new Set();
+    const path = [];
+    const seen = new Set();
+    const rows = data.rows.map((item) => {
+      if (typeof item?.id !== 'string' || !item.id || seen.has(item.id)) throw new Error('Invalid node');
+      const parentId = item.parentId ?? null;
+      if (parentId !== null && !ancestors.has(parentId)) throw new Error('Invalid hierarchy');
+      while (path.length && path.at(-1) !== parentId) ancestors.delete(path.pop());
+      seen.add(item.id);
+      ancestors.add(item.id);
+      path.push(item.id);
+      const row = node({ id: item.id, parentId });
+      for (const field of fields) row[field] = typeof item[field] === 'string' ? item[field] : '';
+      row.color = Object.hasOwn(colors, item.color) ? item.color : '';
+      row.done = Boolean(item.done);
+      row.showNotes = Boolean(item.showNotes);
+      row.image = /^data:image\/(?:png|jpeg|webp|gif|avif);base64,[a-z\d+/=]+$/i.test(item.image) ? item.image : '';
+      return row;
+    });
+    return { title: data.title, rows, collapsed: Array.isArray(data.collapsed) ? data.collapsed.filter((id) => seen.has(id)) : [] };
+  }
+
+  let state = sample();
+  let versions = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey));
+    if (stored) {
+      state = readDocument(stored.current);
+      versions = (stored.versions || []).slice(0, 12).flatMap((version) => {
+        try { return [{ at: version.at, state: readDocument(version.state) }]; }
+        catch { return []; }
+      });
+    }
+  } catch { /* A fresh outline is still usable if browser storage is unavailable. */ }
+
+  let selected = new Set();
+  let anchor = null;
+  let focusId = null;
+  let view = 'outline';
+  let menuId = null;
+  let savedMenuRange = null;
+  let imageId = null;
+  let writing = null;
+  let saveTimer;
+  let drag = null;
+  const undo = [];
+  const redo = [];
+  const rowElements = new Map();
+  let rendered = [];
+
+  const $row = (id) => rowElements.get(id);
+  const rowById = (id) => state.rows.find((row) => row.id === id);
+  const ids = () => [...selected];
+  const make = (tag, className, value) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (value !== undefined) element.textContent = value;
+    return element;
+  };
+  function button(className, title, text) {
+    const element = make('button', className, text);
+    element.type = 'button';
+    element.title = title;
+    element.setAttribute('aria-label', title);
+    element.contentEditable = 'false';
+    return element;
+  }
+
+  function message(text) { $('status').textContent = text; }
+
+  function persist() {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    try {
+      let candidates = versions;
+      for (;;) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({ current: state, versions: candidates }));
+          versions = candidates;
+          break;
+        } catch (error) {
+          if (error.name !== 'QuotaExceededError' || !candidates.length) throw error;
+          candidates = candidates.slice(0, -1);
+        }
+      }
+      if ($('status').textContent === '正在编辑 · 自动保存') message('已保存到此浏览器');
+      return true;
+    } catch {
+      message('浏览器未能保存 · 可导出备份');
+      return false;
+    }
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persist, 400);
+  }
+
+  function remember(previous) {
+    undo.push(previous);
+    if (undo.length > 60) undo.shift();
+    redo.length = 0;
+    versions = [{ at: Date.now(), state: previous }, ...versions].slice(0, 12);
+  }
+
+  function finishWriting() { writing = null; }
+
+  function change(next, text, restore = null) {
+    if (next === state) return false;
+    finishWriting();
+    remember(state);
+    state = next;
+    render(restore);
+    message(text);
+    persist();
+    return true;
+  }
+
+  function write(key, next) {
+    const now = Date.now();
+    if (!writing || writing.key !== key || now - writing.at > 1200) remember(state);
+    writing = { key, at: now };
+    state = next;
+    scheduleSave();
+    refreshControls();
+  }
+
+  function travel(from, to, text) {
+    if (!from.length) return;
+    finishWriting();
+    const restore = captureRange();
+    to.push(state);
+    state = from.pop();
+    closeMenu();
+    if (document.activeElement === $('doc-title')) setText($('doc-title'), state.title);
+    render(restore);
+    message(text);
+    persist();
+  }
+
+  function withRow(id, patch) {
+    return { ...state, rows: state.rows.map((row) => row.id === id ? { ...row, ...patch } : row) };
+  }
+
+  function editorField(row, name, placeholder) {
+    const element = make('div', `node-${name}`);
+    element.dataset.field = name;
+    element.dataset.placeholder = placeholder;
+    element.setAttribute('aria-label', placeholder);
+    setText(element, row[name]);
+    return element;
+  }
+
+  function setText(element, value) {
+    element.replaceChildren();
+    element.classList.toggle('is-empty', !value);
+    element.append(value ? document.createTextNode(value) : make('br'));
+    if (value.endsWith('\n')) element.append(make('br'));
+  }
+
+  function createRow({ row, depth, hasChildren }, collapsed) {
+    const element = make('div', 'node-row');
+    element.dataset.id = row.id;
+    element.dataset.depth = depth;
+    element.tabIndex = -1;
+    element.setAttribute('role', 'treeitem');
+    element.setAttribute('aria-level', depth + 1);
+    element.style.setProperty('--depth', depth);
+    if (row.color) element.style.setProperty('--node-color', colors[row.color][1]);
+    if (row.done) element.classList.add('is-done');
+    if (hasChildren) element.setAttribute('aria-expanded', String(!collapsed));
+
+    const gutter = make('div', 'node-gutter');
+    gutter.contentEditable = 'false';
+    const guides = make('span', 'node-guides');
+    guides.setAttribute('aria-hidden', 'true');
+    for (let level = 0; level < depth; level++) {
+      const guide = make('i');
+      guide.style.setProperty('--guide', level);
+      guides.append(guide);
+    }
+    element.append(guides);
+    const marker = hasChildren
+      ? button('node-toggle', collapsed ? '展开子节点' : '折叠子节点', collapsed ? '▸' : '▾')
+      : make('span', 'node-toggle node-leaf', '·');
+    if (!hasChildren) marker.setAttribute('aria-hidden', 'true');
+    if (hasChildren) marker.dataset.action = 'toggle';
+    gutter.append(marker);
+    const grip = button('node-handle', '节点操作菜单 · 拖拽移动 · Shift 单击多选', '⠿');
+    grip.draggable = true;
+    grip.dataset.action = 'menu';
+    grip.setAttribute('aria-haspopup', 'menu');
+    grip.setAttribute('aria-expanded', 'false');
+    gutter.append(grip);
+    element.append(gutter);
+
+    const content = make('div', 'node-content');
+    content.append(editorField(row, 'title', '输入标题'), editorField(row, 'body', '输入正文'));
+    if (row.showNotes || row.notes) content.append(editorField(row, 'notes', '输入描述'));
+    if (row.image) {
+      const figure = make('figure', 'node-image');
+      figure.contentEditable = 'false';
+      const image = make('img');
+      image.src = row.image;
+      image.alt = row.title ? `${row.title}的图片` : '节点图片';
+      image.loading = 'lazy';
+      figure.append(image);
+      content.append(figure);
+    }
+    element.append(content);
+    return element;
+  }
+
+  function visibleItems() {
+    if (!focusId) return tree.visibleRows(state.rows, new Set(state.collapsed));
+    const root = rowById(focusId);
+    const children = tree.visibleRows(state.rows, new Set(state.collapsed), focusId);
+    if (state.collapsed.includes(focusId)) return [{ row: root, depth: 0, hasChildren: Boolean(children.length) }];
+    return [{ row: root, depth: 0, hasChildren: Boolean(children.length) }, ...children.map((entry) => ({ ...entry, depth: entry.depth + 1 }))];
+  }
+
+  function render(restore = null) {
+    if (focusId && !rowById(focusId)) focusId = null;
+    const title = state.title || '未命名大纲';
+    if (document.activeElement !== $('doc-title')) setText($('doc-title'), state.title);
+    $('sidebar-doc-label').textContent = title;
+    const breadcrumb = $('breadcrumb');
+    breadcrumb.hidden = !focusId;
+    if (focusId) breadcrumb.replaceChildren(button('', '返回完整大纲', `← 返回完整大纲 · ${rowById(focusId).title || '未命名节点'}`));
+    rendered = visibleItems();
+    selected = new Set(rendered.map(({ row }) => row.id).filter((id) => selected.has(id)));
+    rowElements.clear();
+    const fragment = document.createDocumentFragment();
+    const collapsed = new Set(state.collapsed);
+    for (const entry of rendered) {
+      const element = createRow(entry, collapsed.has(entry.row.id));
+      rowElements.set(entry.row.id, element);
+      fragment.append(element);
+    }
+    editor.replaceChildren(fragment);
+    $('outline').hidden = view !== 'outline';
+    $('map').hidden = view !== 'map';
+    $('outline-tab').setAttribute('aria-selected', String(view === 'outline'));
+    $('map-tab').setAttribute('aria-selected', String(view === 'map'));
+    if (view === 'map') renderMap();
+    refreshControls();
+    if (restore && view === 'outline') restoreRange(restore);
+  }
+
+  function refreshControls() {
+    for (const [id, element] of rowElements) {
+      element.classList.toggle('is-selected', selected.has(id));
+      element.setAttribute('aria-selected', String(selected.has(id)));
+    }
+    $('undo').disabled = !undo.length;
+    $('redo').disabled = !redo.length;
+    const range = document.activeElement === editor ? captureRange() : null;
+    const count = range && !range.collapsed ? selectionRows(range).length : selected.size;
+    $('selection-count').textContent = count ? `已选 ${count} 项` : `${state.rows.length} 个节点`;
+    for (const id of ['indent', 'outdent', 'delete-selection']) $(id).disabled = count === 0 || view !== 'outline';
+  }
+
+  function select(id, mode = 'single') {
+    if (!id) {
+      selected.clear();
+      anchor = null;
+    } else if (mode === 'range' && $row(anchor)) {
+      const publicIds = rendered.map(({ row }) => row.id);
+      const ends = [publicIds.indexOf(anchor), publicIds.indexOf(id)].sort((a, b) => a - b);
+      selected = new Set(publicIds.slice(ends[0], ends[1] + 1));
+    } else if (mode === 'toggle') {
+      if (selected.has(id)) selected.delete(id);
+      else selected.add(id);
+      anchor = id;
+    } else {
+      selected = new Set([id]);
+      anchor = id;
+    }
+    refreshControls();
+  }
+
+  const fieldIn = (element) => (element?.nodeType === 1 ? element : element?.parentElement)?.closest('[data-field]');
+  const elementFor = ({ id, field }) => $row(id)?.querySelector(`[data-field="${field}"]`);
+  const point = (element, offset) => ({ id: element.closest('.node-row').dataset.id, field: element.dataset.field, offset });
+
+  function endpoint(container, offset, forward) {
+    const field = fieldIn(container);
+    if (field && editor.contains(field)) {
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      range.setEnd(container, offset);
+      return point(field, range.toString().length);
+    }
+    if (container !== editor && !editor.contains(container)) return null;
+    const marker = document.createRange();
+    marker.setStart(container, offset);
+    marker.collapse(true);
+    const elements = [...editor.querySelectorAll('[data-field]')];
+    for (const candidate of forward ? elements : elements.reverse()) {
+      const edge = document.createRange();
+      edge.selectNodeContents(candidate);
+      edge.collapse(forward);
+      const order = edge.compareBoundaryPoints(Range.START_TO_START, marker);
+      if (forward ? order >= 0 : order <= 0) return point(candidate, forward ? 0 : candidate.textContent.length);
+    }
+    return null;
+  }
+
+  function captureRange() {
+    const selection = getSelection();
+    if (!selection?.rangeCount) return null;
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.startContainer) || !editor.contains(range.endContainer)) return null;
+    const start = endpoint(range.startContainer, range.startOffset, true);
+    const end = range.collapsed ? start : endpoint(range.endContainer, range.endOffset, false);
+    return start && end ? { start, end, collapsed: range.collapsed } : null;
+  }
+
+  function restoreRange(saved) {
+    const first = elementFor(saved.start);
+    const last = elementFor(saved.end);
+    if (!first || !last) return;
+    editor.focus({ preventScroll: true });
+    const range = document.createRange();
+    const place = (method, element, offset) => {
+      if (element.lastChild?.nodeName === 'BR' && element.firstChild !== element.lastChild && offset === element.textContent.length) range[method](element, 1);
+      else if (element.firstChild?.nodeType === Node.TEXT_NODE) range[method](element.firstChild, Math.min(offset, element.textContent.length));
+      else range[method](element, 0);
+    };
+    place('setStart', first, saved.start.offset);
+    place('setEnd', last, saved.end.offset);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function caret(id, field, offset = 0) {
+    const position = { id, field, offset };
+    return { start: position, end: position, collapsed: true };
+  }
+
+  function across(range) {
+    return range && !range.collapsed && (range.start.id !== range.end.id || range.start.field !== range.end.field);
+  }
+
+  function selectionRows(range = captureRange()) {
+    if (!range || range.collapsed) return ids();
+    const all = rendered.map(({ row }) => row.id);
+    const from = all.indexOf(range.start.id);
+    const to = all.indexOf(range.end.id);
+    return from < 0 || to < from ? ids() : all.slice(from, to + 1);
+  }
+
+  function changeLevel(direction, range = captureRange()) {
+    const chosen = selectionRows(range).filter((id) => id !== focusId);
+    if (!chosen.length) return;
+    const rows = direction === 1 ? tree.indentRows(state.rows, chosen) : tree.outdentRows(state.rows, chosen, focusId);
+    if (rows === state.rows) {
+      message(direction === 1 ? '前面没有可作为父节点的同级节点' : '当前节点已在可提升的最高层级');
+      return;
+    }
+    const parentById = tree.indexTree(rows).byId;
+    const parents = new Set(chosen.map((id) => parentById.get(id)?.parentId));
+    selected = new Set(chosen);
+    change({ ...state, rows, collapsed: state.collapsed.filter((id) => !parents.has(id)) }, direction === 1 ? '已缩进' : '已提升一级', range);
+    if (!range) $row(chosen.at(-1))?.querySelector('.node-handle').focus({ preventScroll: true });
+  }
+
+  function toggle(id) {
+    const set = new Set(state.collapsed);
+    const wasCollapsed = set.delete(id);
+    if (!wasCollapsed) set.add(id);
+    finishWriting();
+    state = { ...state, collapsed: [...set] };
+    render();
+    $row(id)?.querySelector('.node-toggle').focus({ preventScroll: true });
+    message(wasCollapsed ? '已展开子节点' : '已折叠子节点');
+    persist();
+  }
+
+  function collapseAll(collapsed) {
+    const values = collapsed ? [...tree.indexTree(state.rows).children.keys()].filter(Boolean) : [];
+    state = { ...state, collapsed: values };
+    render();
+    message(collapsed ? '已全部折叠' : '已全部展开');
+    persist();
+  }
+
+  function addSibling(range, useLast = false) {
+    if (range && !range.collapsed) {
+      if (across(range)) replaceAcross(range, '', true);
+      else replaceSingle(range, '', true);
+      return;
+    }
+    const current = rowById(range?.start.id ?? (useLast ? null : ids().at(-1)));
+    const focusRoot = current?.id === focusId && Boolean(focusId);
+    const parentId = focusRoot ? focusId : current ? current.parentId : focusId;
+    const next = node({ parentId });
+    const rows = tree.insertRow(state.rows, next, focusRoot ? null : current?.id);
+    selected = new Set([next.id]);
+    anchor = next.id;
+    view = 'outline';
+    const startField = range?.start.field === 'body' ? 'body' : 'title';
+    change({ ...state, rows, collapsed: state.collapsed.filter((id) => id !== parentId) }, '已添加同级节点', caret(next.id, startField));
+    $row(next.id)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function removeNodes(chosen = ids()) {
+    const rows = tree.removeRows(state.rows, chosen);
+    if (rows === state.rows) return;
+    const previouslyVisible = rendered.map(({ row }) => row.id);
+    const removedIndex = previouslyVisible.findIndex((id) => chosen.includes(id));
+    const survivors = new Set(rows.map((row) => row.id));
+    const nearest = previouslyVisible.slice(removedIndex).find((id) => survivors.has(id)) ?? previouslyVisible.slice(0, removedIndex).findLast((id) => survivors.has(id));
+    selected = new Set(nearest ? [nearest] : []);
+    anchor = nearest;
+    change({ ...state, rows, collapsed: state.collapsed.filter((id) => survivors.has(id)) }, `已删除 ${state.rows.length - rows.length} 个节点`);
+    if (nearest) $row(nearest)?.querySelector('.node-handle').focus({ preventScroll: true });
+    else $('add-node').focus();
+  }
+
+  function replaceSingle(range, inserted, newLine = false) {
+    const { start, end } = range;
+    const row = rowById(start.id);
+    const source = row[start.field];
+    let next = withRow(start.id, { [start.field]: source.slice(0, start.offset) + inserted + source.slice(end.offset) });
+    if (newLine) {
+      const peer = node({ parentId: row.id === focusId ? focusId : row.parentId });
+      next = { ...next, rows: tree.insertRow(next.rows, peer, row.id === focusId ? null : row.id), collapsed: next.collapsed.filter((id) => id !== peer.parentId) };
+      selected = new Set([peer.id]);
+      anchor = peer.id;
+      change(next, '已添加同级节点', caret(peer.id, start.field === 'body' ? 'body' : 'title'));
+    } else {
+      change(next, '已更新文字', caret(start.id, start.field, start.offset + inserted.length));
+    }
+  }
+
+  function replaceAcross(range, inserted, newLine = false) {
+    const { start, end } = range;
+    const chosen = selectionRows(range);
+    const removed = new Set(chosen.slice(1, -1));
+    const original = tree.indexTree(state.rows).byId;
+    const fieldsInRange = [...editor.querySelectorAll('[data-field]')];
+    const firstIndex = fieldsInRange.indexOf(elementFor(start));
+    const lastIndex = fieldsInRange.indexOf(elementFor(end));
+    const patches = new Map();
+    for (let index = firstIndex; index <= lastIndex; index++) {
+      const field = fieldsInRange[index];
+      const fieldId = field.closest('.node-row').dataset.id;
+      if (removed.has(fieldId)) continue;
+      const name = field.dataset.field;
+      const value = original.get(fieldId)[name];
+      const patch = patches.get(fieldId) || {};
+      patch[name] = index === firstIndex ? value.slice(0, start.offset) + inserted : index === lastIndex ? value.slice(end.offset) : '';
+      patches.set(fieldId, patch);
+    }
+    let rows = state.rows.filter((row) => !removed.has(row.id)).map((row) => {
+      let parentId = row.parentId;
+      while (removed.has(parentId)) parentId = original.get(parentId).parentId;
+      return patches.has(row.id) || parentId !== row.parentId ? { ...row, ...patches.get(row.id), parentId } : row;
+    });
+    let restore = caret(start.id, start.field, start.offset + inserted.length);
+    if (newLine) {
+      const host = original.get(start.id);
+      const peer = node({ parentId: host.id === focusId ? focusId : host.parentId });
+      rows = tree.insertRow(rows, peer, host.id === focusId ? null : host.id);
+      restore = caret(peer.id, start.field === 'body' ? 'body' : 'title');
+    }
+    selected = new Set([restore.start.id]);
+    anchor = restore.start.id;
+    change({ ...state, rows, collapsed: state.collapsed.filter((id) => !removed.has(id)) }, newLine ? '已添加同级节点' : '已更新选中文字', restore);
+  }
+
+  function splitText(range) {
+    if (!range || range.collapsed || across(range)) return;
+    const { start, end } = range;
+    const row = rowById(start.id);
+    const source = row[start.field];
+    const left = source.slice(0, start.offset);
+    const middle = source.slice(start.offset, end.offset);
+    const right = source.slice(end.offset);
+    if (!middle.trim()) return;
+    const group = tree.indexTree(state.rows).children.get(row.id) || [];
+    if (row.id === focusId || group.length) {
+      message('可以从没有子节点的段落中拆出文字');
+      return;
+    }
+    const field = start.field === 'title' ? 'title' : 'body';
+    const extracted = node({ parentId: row.parentId, [field]: middle });
+    let rows = tree.insertRow(withRow(row.id, { [start.field]: left }).rows, extracted, row.id);
+    if (right) rows = tree.insertRow(rows, node({ parentId: row.parentId, [field]: right }), extracted.id);
+    selected = new Set([extracted.id]);
+    anchor = extracted.id;
+    change({ ...state, rows }, '已拆出同级节点', caret(extracted.id, field, middle.length));
+  }
+
+  function setView(next, restore = null) {
+    finishWriting();
+    closeMenu();
+    view = next;
+    render(restore);
+  }
+
+  function renderMap() {
+    const list = make('ul', 'map-tree');
+    const center = make('li');
+    center.append(make('div', 'map-card map-root', state.title || '未命名大纲'));
+    const groups = tree.indexTree(state.rows).children;
+    const collapsed = new Set(state.collapsed);
+    const stack = [{ container: center, group: focusId ? [rowById(focusId)] : groups.get(null) }];
+    while (stack.length) {
+      const { container, group } = stack.pop();
+      if (!group?.length) continue;
+      const descendants = make('ul', 'map-descendants');
+      for (const row of group) {
+        const item = make('li');
+        const card = button('map-node map-card', `在大纲中编辑 ${row.title || row.body || '未命名节点'}`);
+        card.dataset.id = row.id;
+        if (row.done) card.classList.add('is-done');
+        if (row.color) card.style.setProperty('--node-color', colors[row.color][1]);
+        card.append(make('span', 'map-node-title', row.title || '未命名节点'));
+        if (row.body) card.append(make('small', 'map-body', row.body));
+        const children = groups.get(row.id);
+        if (collapsed.has(row.id) && children?.length) card.append(make('small', 'map-body', `已折叠 ${children.length} 个子节点`));
+        else stack.push({ container: item, group: children });
+        item.append(card);
+        descendants.append(item);
+      }
+      container.append(descendants);
+    }
+    list.append(center);
+    $('map').replaceChildren(list);
+  }
+
+  function enterNode(id, fromLink = false) {
+    if (!rowById(id)) return;
+    focusId = id;
+    selected = new Set([id]);
+    anchor = id;
+    setView('outline', caret(id, 'title'));
+    $row(id)?.scrollIntoView({ block: 'nearest' });
+    if (fromLink) message('已定位到链接中的节点');
+  }
+
+  function closeMenu() {
+    $row(menuId)?.querySelector('.node-handle').setAttribute('aria-expanded', 'false');
+    menuId = null;
+    menu.hidden = true;
+  }
+
+  function openMenu(id, grip) {
+    if (menuId === id) { closeMenu(); return; }
+    closeMenu();
+    const row = rowById(id);
+    menuId = id;
+    grip.setAttribute('aria-expanded', 'true');
+    menu.setAttribute('role', 'menu');
+    menu.replaceChildren();
+    const action = (label, command, extra = '') => {
+      const element = button(`menu-item ${extra}`, label, label);
+      element.setAttribute('role', 'menuitem');
+      element.addEventListener('click', () => {
+        closeMenu();
+        command();
+        if (document.activeElement === document.body) $row(id)?.querySelector('.node-handle')?.focus({ preventScroll: true });
+      });
+      menu.append(element);
+    };
+    action('进入当前节点', () => enterNode(id));
+    action(row.done ? '取消完成' : '标为完成', () => change(withRow(id, { done: !row.done }), row.done ? '已取消完成' : '已标为完成'));
+    action('编辑描述', () => {
+      const position = caret(id, 'notes', row.notes.length);
+      if (row.showNotes || row.notes) restoreRange(position);
+      else change(withRow(id, { showNotes: true }), '可编辑节点描述', position);
+    });
+    action('复制节点链接', () => copyLink(id));
+    action(row.image ? '替换图片' : '添加图片', () => {
+      imageId = id;
+      $('image-input').click();
+    });
+    if (row.image) action('移除图片', () => change(withRow(id, { image: '' }), '已移除图片'));
+    if (savedMenuRange?.start.id === id && !savedMenuRange.collapsed && !across(savedMenuRange)) {
+      action('将选中文字拆为节点', () => splitText(savedMenuRange));
+    }
+    menu.append(make('div', 'menu-separator'));
+    const palette = make('div', 'menu-colors');
+    palette.append(make('span', 'menu-color-label', '节点颜色'));
+    for (const [key, [label, value]] of Object.entries({ '': ['默认', '#737970'], ...colors })) {
+      const swatch = button('menu-color', label, key === row.color ? '✓' : '');
+      swatch.style.setProperty('--swatch', value);
+      swatch.setAttribute('role', 'menuitemradio');
+      swatch.setAttribute('aria-checked', String(key === row.color));
+      swatch.addEventListener('click', () => {
+        closeMenu();
+        if (key !== row.color) change(withRow(id, { color: key }), '已更新节点颜色');
+        $row(id)?.querySelector('.node-handle')?.focus({ preventScroll: true });
+      });
+      palette.append(swatch);
+    }
+    menu.append(palette, make('div', 'menu-separator'));
+    action('删除节点及子树', () => removeNodes([id]), 'menu-danger');
+    menu.hidden = false;
+    const bounds = grip.getBoundingClientRect();
+    menu.style.left = `${Math.max(10, Math.min(bounds.right + 8, innerWidth - menu.offsetWidth - 12))}px`;
+    menu.style.top = `${Math.max(10, Math.min(bounds.top, innerHeight - menu.offsetHeight - 12))}px`;
+    menu.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  async function copyLink(id) {
+    const url = new URL(location.href);
+    url.hash = `node=${encodeURIComponent(id)}`;
+    try {
+      await navigator.clipboard.writeText(url.href);
+      message('已复制链接 · 在保存此大纲的浏览器内定位节点');
+    } catch {
+      window.prompt('复制此节点链接', url.href);
+    }
+  }
+
+  function followLink() {
+    if (!location.hash.startsWith('#node=')) return;
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(6)); }
+    catch { return; }
+    if (rowById(id)) enterNode(id, true);
+    else message('此浏览器中的大纲没有该节点');
+  }
+
+  function dragPosition(event, element) {
+    const box = element.getBoundingClientRect();
+    const vertical = (event.clientY - box.top) / box.height;
+    if (vertical < 0.28) return 'before';
+    if (vertical > 0.72) return 'after';
+    return 'inside';
+  }
+
+  function clearDrop() {
+    if (drag?.element) drag.element.classList.remove('drop-before', 'drop-after', 'drop-inside');
+    if (drag) drag.element = null;
+  }
+
+  function clearDrag() {
+    clearDrop();
+    drag = null;
+    editor.classList.remove('is-dragging');
+  }
+
+  editor.addEventListener('dragstart', (event) => {
+    const grip = event.target.closest('.node-handle');
+    if (!grip) { event.preventDefault(); return; }
+    const id = grip.closest('.node-row').dataset.id;
+    if (id === focusId) { event.preventDefault(); return; }
+    closeMenu();
+    if (!selected.has(id)) select(id);
+    const roots = tree.rootSelection(state.rows, ids().filter((selectedId) => selectedId !== focusId));
+    const subtree = new Set(roots.flatMap((rootId) => tree.subtreeRows(state.rows, rootId).map((row) => row.id)));
+    drag = { roots, subtree, element: null };
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', rowById(id).title || '节点');
+    editor.classList.add('is-dragging');
+  });
+
+  editor.addEventListener('dragover', (event) => {
+    if (!drag) return;
+    const row = event.target.closest('.node-row');
+    const position = row && dragPosition(event, row);
+    clearDrop();
+    if (!row || drag.subtree.has(row.dataset.id) || (row.dataset.id === focusId && position !== 'inside')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    drag.element = row;
+    drag.position = position;
+    row.classList.add(`drop-${position}`);
+  });
+
+  editor.addEventListener('drop', (event) => {
+    if (!drag) return;
+    event.preventDefault();
+    const { roots, element, position } = drag;
+    const target = event.target.closest('.node-row');
+    clearDrag();
+    if (!element || target !== element) return;
+    const targetId = target.dataset.id;
+    const rows = tree.moveRows(state.rows, roots, targetId, position);
+    if (rows !== state.rows) {
+      change({ ...state, rows, collapsed: state.collapsed.filter((id) => position !== 'inside' || id !== targetId) }, '已移动节点及其子树');
+      $row(roots[0])?.querySelector('.node-handle').focus({ preventScroll: true });
+    }
+  });
+  document.addEventListener('dragend', clearDrag);
+
+  editor.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('.node-handle')) savedMenuRange = captureRange();
+  });
+
+  editor.addEventListener('click', (event) => {
+    const element = event.target.closest('.node-row');
+    if (!element) return;
+    const id = element.dataset.id;
+    const control = event.target.closest('[data-action]');
+    if (control?.dataset.action === 'toggle') { toggle(id); return; }
+    if (control?.dataset.action === 'menu') {
+      if (event.shiftKey || event.ctrlKey || event.metaKey) {
+        closeMenu();
+        getSelection()?.removeAllRanges();
+        select(id, event.shiftKey ? 'range' : 'toggle');
+        return;
+      }
+      if (!selected.has(id) || selected.size < 2) select(id);
+      openMenu(id, control);
+      return;
+    }
+    const range = captureRange();
+    if (!range || range.collapsed) select(id);
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!menu.hidden && !menu.contains(event.target) && !event.target.closest('.node-handle')) closeMenu();
+  });
+  window.addEventListener('resize', closeMenu);
+  window.addEventListener('scroll', closeMenu, true);
+
+  editor.addEventListener('beforeinput', (event) => {
+    const range = captureRange();
+    if (!event.cancelable) return;
+    const { inputType } = event;
+    if (!range) {
+      event.preventDefault();
+      if (!rendered.length && (inputType === 'insertText' || inputType === 'insertParagraph')) addInitialText(event.data || '');
+      return;
+    }
+    if (inputType === 'historyUndo' || inputType === 'historyRedo') {
+      event.preventDefault();
+      if (inputType === 'historyUndo') travel(undo, redo, '已撤销');
+      else travel(redo, undo, '已重做');
+      return;
+    }
+    if (inputType.startsWith('format')) { event.preventDefault(); return; }
+    if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+      event.preventDefault();
+      addSibling(range);
+      return;
+    }
+    if (across(range) && (inputType.startsWith('delete') || inputType.startsWith('insert'))) {
+      event.preventDefault();
+      replaceAcross(range, event.data || '');
+      return;
+    }
+    if (range.collapsed && inputType.startsWith('delete')) {
+      const text = rowById(range.start.id)[range.start.field];
+      if ((inputType.endsWith('Backward') && range.start.offset === 0) ||
+          (inputType.endsWith('Forward') && range.start.offset === text.length)) event.preventDefault();
+    }
+  });
+
+  editor.addEventListener('input', () => {
+    const range = captureRange();
+    if (!range) return;
+    const { id, field } = range.start;
+    const element = elementFor(range.start);
+    const value = element.textContent;
+    element.classList.toggle('is-empty', !value);
+    if (rowById(id)[field] === value) return;
+    write(`${id}:${field}`, withRow(id, { [field]: value }));
+    select(id);
+    message('正在编辑 · 自动保存');
+  });
+
+  function copyRange(range, clipboard) {
+    const elements = [...editor.querySelectorAll('[data-field]')];
+    const first = elements.indexOf(elementFor(range.start));
+    const last = elements.indexOf(elementFor(range.end));
+    const text = elements.slice(first, last + 1).map((element, index, included) => {
+      const start = index === 0 ? range.start.offset : 0;
+      const end = index === included.length - 1 ? range.end.offset : element.textContent.length;
+      return element.textContent.slice(start, end);
+    }).join('\n');
+    clipboard.setData('text/plain', text);
+  }
+
+  for (const type of ['copy', 'cut']) editor.addEventListener(type, (event) => {
+    const range = captureRange();
+    if (!range || range.collapsed || !event.clipboardData) return;
+    event.preventDefault();
+    copyRange(range, event.clipboardData);
+    if (type !== 'cut') return;
+    if (across(range)) replaceAcross(range, '');
+    else replaceSingle(range, '');
+  });
+
+  editor.addEventListener('paste', (event) => {
+    const range = captureRange();
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    const data = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+    if (!data) return;
+    if (!range) {
+      if (!rendered.length) addInitialText(data);
+    } else if (across(range)) replaceAcross(range, data);
+    else replaceSingle(range, data);
+  });
+
+  function addInitialText(text) {
+    const first = node({ title: text });
+    selected = new Set([first.id]);
+    anchor = first.id;
+    change({ ...state, rows: [first] }, '已添加节点', caret(first.id, 'title', text.length));
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (!menu.hidden) {
+      if (event.key === 'Escape') {
+        const grip = $row(menuId)?.querySelector('.node-handle');
+        closeMenu();
+        grip?.focus();
+        event.preventDefault();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const buttons = [...menu.querySelectorAll('button')];
+        const current = buttons.indexOf(document.activeElement);
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        buttons[(current + step + buttons.length) % buttons.length]?.focus();
+        event.preventDefault();
+      } else if (event.key === 'Tab') closeMenu();
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
+    const target = event.target;
+    const inEditor = editor.contains(target);
+    const isControl = Boolean(target.closest('button'));
+    const command = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (command && (key === 'z' || key === 'y')) {
+      event.preventDefault();
+      if (key === 'y' || event.shiftKey) travel(redo, undo, '已重做');
+      else travel(undo, redo, '已撤销');
+      return;
+    }
+    if (!inEditor) return;
+    const range = isControl ? null : captureRange();
+    if (command && key === 'a' && !isControl) {
+      const editable = [...editor.querySelectorAll('[data-field]')];
+      if (editable.length) {
+        event.preventDefault();
+        restoreRange({ start: point(editable[0], 0), end: point(editable.at(-1), editable.at(-1).textContent.length) });
+      }
+      return;
+    }
+    if (command) return;
+    const grip = target.closest('.node-handle');
+    if (grip && event.shiftKey && (key === 'arrowup' || key === 'arrowdown')) {
+      const currentId = grip.closest('.node-row').dataset.id;
+      const index = rendered.findIndex(({ row }) => row.id === currentId);
+      if (!anchor) select(currentId);
+      const adjacent = rendered[index + (key === 'arrowup' ? -1 : 1)];
+      if (adjacent) {
+        select(adjacent.row.id, 'range');
+        $row(adjacent.row.id).querySelector('.node-handle').focus();
+      }
+      event.preventDefault();
+      return;
+    }
+    if (key === 'tab' && (range || (grip && selected.size))) {
+      event.preventDefault();
+      if (range?.collapsed && !selected.has(range.start.id)) select(range.start.id);
+      changeLevel(event.shiftKey ? -1 : 1, range);
+    } else if (key === 'enter' && !isControl) {
+      event.preventDefault();
+      if (event.altKey && range) {
+        if (across(range)) replaceAcross(range, '\n');
+        else replaceSingle(range, '\n');
+      } else addSibling(range);
+    } else if (key === 'delete' || key === 'backspace') {
+      if (across(range)) { event.preventDefault(); replaceAcross(range, ''); }
+      else if (isControl && selected.size) { event.preventDefault(); removeNodes(); }
+    }
+  });
+
+  $('doc-title').addEventListener('beforeinput', (event) => {
+    if (['insertParagraph', 'insertLineBreak'].includes(event.inputType) || event.inputType.startsWith('format')) event.preventDefault();
+  });
+  $('doc-title').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); $('doc-title').blur(); }
+  });
+  $('doc-title').addEventListener('input', () => {
+    const title = $('doc-title').textContent;
+    if (title === state.title) return;
+    $('doc-title').classList.toggle('is-empty', !title);
+    $('sidebar-doc-label').textContent = title || '未命名大纲';
+    write('document-title', { ...state, title });
+    if (view === 'map') renderMap();
+  });
+  $('doc-title').addEventListener('blur', finishWriting);
+  $('doc-title').addEventListener('paste', (event) => {
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    document.execCommand('insertText', false, event.clipboardData.getData('text/plain').replace(/\s*\r?\n\s*/g, ' '));
+  });
+
+  document.addEventListener('selectionchange', () => {
+    if (document.activeElement === editor) refreshControls();
+  });
+
+  for (const id of ['indent', 'outdent', 'delete-selection']) {
+    $(id).addEventListener('pointerdown', (event) => { if (captureRange()) event.preventDefault(); });
+  }
+  $('indent').addEventListener('click', () => changeLevel(1));
+  $('outdent').addEventListener('click', () => changeLevel(-1));
+  $('delete-selection').addEventListener('click', () => {
+    const range = captureRange();
+    if (across(range)) replaceAcross(range, '');
+    else if (range && !range.collapsed) replaceSingle(range, '');
+    else removeNodes();
+  });
+  $('undo').addEventListener('click', () => travel(undo, redo, '已撤销'));
+  $('redo').addEventListener('click', () => travel(redo, undo, '已重做'));
+  $('add-node').addEventListener('click', () => addSibling(null, true));
+  $('collapse-all').addEventListener('click', () => collapseAll(true));
+  $('expand-all').addEventListener('click', () => collapseAll(false));
+  $('outline-tab').addEventListener('click', () => setView('outline'));
+  $('map-tab').addEventListener('click', () => setView('map'));
+  for (const id of ['sidebar-doc', 'breadcrumb']) {
+    $(id).addEventListener('click', () => { focusId = null; setView('outline'); });
+  }
+  $('map').addEventListener('click', (event) => {
+    const card = event.target.closest('.map-node');
+    if (card) enterNode(card.dataset.id);
+  });
+
+  $('image-input').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    const id = imageId;
+    event.target.value = '';
+    if (!file || !rowById(id)) return;
+    if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type) || file.size > 12 * 1024 * 1024) {
+      message('请选择 12 MB 以内的 PNG、JPG、WebP、GIF 或 AVIF 图片');
+      return;
+    }
+    try {
+      const image = await createImageBitmap(file);
+      const ratio = Math.min(1, 1200 / Math.max(image.width, image.height));
+      const canvas = make('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * ratio));
+      canvas.height = Math.max(1, Math.round(image.height * ratio));
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      image.close();
+      if (rowById(id)) change(withRow(id, { image: canvas.toDataURL('image/webp', 0.8) }), '已添加图片');
+    } catch { message('无法读取这张图片'); }
+  });
+
+  $('help').addEventListener('click', () => $('shortcuts').showModal());
+  $('close-shortcuts').addEventListener('click', () => $('shortcuts').close());
+
+  function historyDetails(version) {
+    const timestamp = new Date(version.at).toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'medium' });
+    return `${timestamp} · ${version.state.rows.length} 个节点`;
+  }
+
+  function showHistory() {
+    const list = $('history-list');
+    list.replaceChildren();
+    if (!versions.length) list.append(make('p', 'history-empty', '编辑后，先前的版本会出现在这里。'));
+    for (const version of versions) {
+      const item = make('details', 'history-item');
+      item.append(make('summary', '', `${version.state.title || '未命名大纲'} · ${historyDetails(version)}`));
+      const preview = make('ul', 'history-preview');
+      const depths = tree.indexTree(version.state.rows).depths;
+      for (const row of version.state.rows) {
+        const label = [row.title, row.body].filter(Boolean).join(' · ') || '未命名节点';
+        const line = make('li', '', label);
+        line.style.marginInlineStart = `${Math.min(depths.get(row.id), 12)}em`;
+        preview.append(line);
+      }
+      item.append(preview);
+      const restore = button('history-restore', '恢复此版本', '恢复此版本');
+      restore.addEventListener('click', () => {
+        $('history-dialog').close();
+        focusId = null;
+        selected.clear();
+        change(version.state, '已恢复所选版本');
+      });
+      item.append(restore);
+      list.append(item);
+    }
+    $('history-dialog').showModal();
+  }
+
+  $('history').addEventListener('click', showHistory);
+  $('close-history').addEventListener('click', () => $('history-dialog').close());
+  $('new-outline').addEventListener('click', () => {
+    if (state.rows.length && !window.confirm('新建空白大纲？当前内容可从历史版本恢复。')) return;
+    focusId = null;
+    view = 'outline';
+    selected.clear();
+    change({ title: '未命名大纲', rows: [], collapsed: [] }, '已新建空白大纲');
+    $('doc-title').focus();
+  });
+  $('export-outline').addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+    const link = make('a');
+    link.href = url;
+    link.download = `${(state.title || '思维大纲').replace(/[\\/:*?"<>|]/g, '_')}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message('已导出大纲');
+  });
+  const importer = make('input');
+  importer.type = 'file';
+  importer.accept = '.json,application/json';
+  importer.hidden = true;
+  document.body.append(importer);
+  $('import-outline').addEventListener('click', () => importer.click());
+  importer.addEventListener('change', async () => {
+    const file = importer.files[0];
+    importer.value = '';
+    if (!file) return;
+    try {
+      const restored = readDocument(JSON.parse(await file.text()));
+      focusId = null;
+      view = 'outline';
+      selected.clear();
+      change(restored, '已导入大纲');
+    } catch { message('无法导入，请选择枝序导出的 JSON 大纲'); }
+  });
+
+  window.addEventListener('hashchange', followLink);
+  window.addEventListener('pagehide', () => { if (saveTimer) persist(); });
+  render();
+  followLink();
+})();
+
+  </script>
+</body>
+</html>
